@@ -1,0 +1,2 @@
+panels,span_m,rise_m,spacing_m,left_kPa,right_kPa,point_kN,top_position,web,E_GPa,chord_OD_mm,chord_t_mm,web_OD_mm,web_t_mm
+8,8,1.6,2.4,0.5,0.5,1,4,pratt,206,48,3,32,2

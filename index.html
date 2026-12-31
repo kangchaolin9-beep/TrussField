@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TrussField · 温室屋架受力分析</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="truss.js"></script>
+  <script defer src="render.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 48 36" width="46" height="35" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M2 27 24 7l22 20ZM13 17l11 10 11-10M24 7v20"/><path d="M2 32h9m26 0h9"/></svg>TrussField</div>
+  <div class="tools">
+    <button id="load">载入参数</button><input id="file" type="file" accept=".csv,text/csv" hidden>
+    <select id="format" aria-label="选择导出文件"><option value="svg">分析图 SVG</option><option value="settings">参数 CSV</option><option value="bars">杆件 CSV</option><option value="nodes">节点 CSV</option><option value="lines">影响线 CSV</option></select>
+    <button class="primary" id="save">导出</button>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <div><h1>温室屋架受力分析</h1><p>在铰接屋架上移动集中力，观察杆件拉压、支座反力与节点位移。</p></div>
+    <div class="modes" role="group" aria-label="屋面荷载示例">
+      <button id="uniform">全跨下压</button><button id="left">左半跨</button><button id="up">全跨上吸</button>
+    </div>
+  </div>
+  <div id="importAlert" role="alert"></div>
+  <noscript>请启用 JavaScript 后重新打开本页。</noscript>
+  <div class="layout">
+    <details class="card" id="settings" open>
+      <summary>调整模型参数 <span id="summary"></span></summary>
+    <aside>
+      <div class="head"><h2>几何与荷载</h2><button class="link" id="reset">重置</button></div>
+      <div class="pair">
+        <label>跨度 / m<input id="span" type="number" step="any" inputmode="decimal"></label>
+        <label>矢高 / m<input id="rise" type="number" step="any" inputmode="decimal"></label>
+        <label>榀距 / m<input id="pitch" type="number" step="any" inputmode="decimal"></label>
+        <label>节间数<select id="n"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>14</option><option>16</option></select></label>
+      </div>
+      <label>腹杆布置<select id="pattern"><option value="pratt">斜杆向跨中下倾</option><option value="howe">斜杆向跨中上倾</option></select></label>
+      <div class="pair">
+        <label>左半跨 / kPa<input id="qL" type="number" step="any" inputmode="decimal"></label>
+        <label>右半跨 / kPa<input id="qR" type="number" step="any" inputmode="decimal"></label>
+        <label>集中力 / kN<input id="point" type="number" step="any" inputmode="decimal"></label>
+        <label>作用节点<select id="at"></select></label>
+      </div>
+      <p class="sub">面荷载按水平投影折算。正值向下，负值向上。集中力单独施加在紫色标号处。</p>
+      <hr>
+      <h2>圆管截面</h2>
+      <div class="pair">
+        <label>弦杆外径 / mm<input id="cd" type="number" step="any" inputmode="decimal"></label>
+        <label>弦杆壁厚 / mm<input id="ct" type="number" step="any" inputmode="decimal"></label>
+        <label>腹杆外径 / mm<input id="wd" type="number" step="any" inputmode="decimal"></label>
+        <label>腹杆壁厚 / mm<input id="wt" type="number" step="any" inputmode="decimal"></label>
+      </div>
+      <label>弹性模量 / GPa<input id="E" type="number" step="any" inputmode="decimal"></label>
+      <div id="error" role="alert"></div>
+      <p class="sub">全部为教学参数。模型忽略自重、节点偏心和面外作用，不能作为温室施工或安全验算依据。</p>
+    </aside>
+    </details>
+    <div id="results">
+      <section class="card diagram">
+        <div class="head">
+          <h2>轴力与变形</h2>
+          <label class="check"><input type="checkbox" id="deform" checked>显示位移虚线</label>
+        </div>
+        <div class="legend"><span class="blue">受压</span><span class="orange">受拉</span><span class="grey">零力</span><span class="gold">选中</span></div>
+        <div id="roof" class="figure"></div>
+        <div class="readings">
+          <div><h3>总竖向荷载</h3><strong id="total"></strong> kN</div>
+          <div><h3>最大绝对轴力</h3><strong id="peak"></strong> kN</div>
+          <div><h3>竖向位移极值</h3><strong id="maxU"></strong> mm</div>
+          <div><h3>最大压力 / 欧拉力</h3><strong id="ratio"></strong></div>
+        </div>
+        <p class="sub" id="extremes"></p>
+        <p id="notice" role="status"></p>
+      </section>
+      <section class="card">
+        <div class="head">
+          <h2>杆件与影响线</h2>
+          <select id="member" aria-label="选择杆件"></select>
+        </div>
+        <p id="memberSummary"></p>
+        <div class="readings small">
+          <div><h3>轴力 / kN</h3><strong id="force"></strong></div>
+          <div><h3>应力 / MPa</h3><strong id="stress"></strong></div>
+          <div><h3>伸长量 / mm</h3><strong id="delta"></strong></div>
+          <div><h3>欧拉力 / kN</h3><strong id="euler"></strong></div>
+        </div>
+        <div class="figure" id="influence"></div>
+        <p id="why"></p>
+        <div class="ends"><button id="low"></button><button id="high"></button></div>
+        <p class="sub">点选屋架上的杆件，再点影响线上的节点或修改“作用节点”。系数表示该点施加 1 kN 向下集中力时产生的杆件轴力，拉为正、压为负。</p>
+      </section>
+    </div>
+  </div>
+  <section class="card" id="audit">
+    <div class="head"><h2>斜杆布置对照</h2><span id="count"></span></div>
+    <p class="sub">保持荷载、几何和截面不变，比较两种斜杆方向。位移向上为正，压力比仅用于比较理想两端铰支的直压杆。</p>
+    <table id="designs">
+      <thead><tr><th>向跨中</th><th>最大绝对轴力 / kN</th><th>竖向位移极值 / mm</th><th>最大压力比</th></tr></thead><tbody id="compare"></tbody>
+    </table>
+    <p class="sub" id="balance"></p>
+  </section>
+  <footer>
+    <div><h3>计算假设</h3><p>左端固定铰支座，右端竖向约束。轴向线弹性、小变形。每个节间的投影荷载平均分配给两端节点。荷载工况为独立示例。</p></div>
+    <div><h3>如何理解压力比</h3><p>压杆轴力绝对值除以 π²EI/L²。未计入屈服、初弯曲、局部和整体失稳、连接与侧向支撑，数值小于 1 也不能据此判定安全。</p></div>
+    <div><h3>计算资料</h3><p><a href="https://mechanics.ju.se/SolidMechanics/SystematicTrussAnalysis.html">桁架直接刚度法</a> · <a href="https://eng.libretexts.org/Bookshelves/Civil_Engineering/Structural_Analysis_%28Udoeyo%29/01%253A_Chapters/1.09%253A_Influence_Lines_for_Statically_Determinate_Structures">静定结构影响线</a> · <a href="https://ocw.mit.edu/courses/2-002-mechanics-and-materials-ii-spring-2004/bc25a56b5a91ad29ca5c7419616686f7_lec2.pdf#page=12">欧拉屈曲</a></p></div>
+  </footer>
+</main>
+</body>
+</html>
